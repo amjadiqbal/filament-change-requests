@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/amjadiqbal/filament-change-requests/main/art/banner-dark.png">
-    <img alt="Change Requests — review record edits before they are saved" src="https://raw.githubusercontent.com/amjadiqbal/filament-change-requests/main/art/banner-light.png" width="100%">
+    <img alt="Change Requests for Filament: a hand-drawn railway where a held edit waits at a red signal before the approved and rejected lines" src="https://raw.githubusercontent.com/amjadiqbal/filament-change-requests/main/art/banner-light.png" width="100%">
   </picture>
 </p>
 

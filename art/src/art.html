@@ -1,0 +1,109 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- Change Requests art. Concept: the edit is a wagon held at a red signal before the points: one line to "approved",
+     one to the "rejected" buffer stop, a dashed loop for the one roll-back. Drawn by hand on a whiteboard (light) or
+     a chalkboard (dark). Variants: #hero, #hero-dark (2560x1280), #social (1280x640), #dir (2560x1440). -->
+<style>
+  @font-face { font-family:"Kalam"; src:url(fonts/Kalam-Bold.ttf); font-weight:700; }
+  @font-face { font-family:"Kalam"; src:url(fonts/Kalam-Regular.ttf); font-weight:400; }
+  @font-face { font-family:"JB"; src:url(fonts/JetBrainsMono.ttf); font-weight:100 800; }
+  :root { --board:#F7F9F8; --line:#1C2B24; --soft:#4D5E56; --mint:#8FE3C9; --mintink:#0E7C5A; --red:#E8203A; --muted:#6A7771; }
+  body.dark { --board:#1E2B24; --line:#F1F4EE; --soft:#C3CDC6; --mint:#8FE3C9; --mintink:#8FE3C9; --red:#FF5468; --muted:#9FB0A7; }
+  * { margin:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:var(--board); }
+  #stage { position:absolute; left:0; top:0; width:2560px; height:1440px; transform-origin:0 0; }
+  .abs { position:absolute; }
+  .title { font-family:"Kalam"; font-weight:700; color:var(--line); line-height:.9; }
+  .title small { display:block; font-weight:400; font-size:.32em; color:var(--soft); margin-top:.25em; }
+  .facts { font-family:"Kalam"; font-weight:400; color:var(--soft); line-height:1.35; }
+  .facts code { font-family:"JB"; font-size:.7em; color:var(--line); }
+  .maker { position:absolute; font-family:"JB"; color:var(--muted); }
+  svg#d { position:absolute; overflow:visible; }
+  svg#d text { font-family:"Kalam"; }
+</style></head>
+<body data-wait="1">
+<div id="stage">
+  <div class="abs title" id="title">Change Requests<small id="sub">edits wait at the signal until someone else says go</small></div>
+  <div class="abs facts" id="facts">An approver sees each field before and after,<br>then approves, rejects or rolls back the change.<br>Nobody approves their own.<br><br>Free · MIT · Filament 4 and 5 · built on cjmellor/approval<br><code>composer require amjadiqbal/filament-change-requests</code></div>
+  <svg id="d" viewBox="0 0 2200 900" width="2200" height="900"></svg>
+</div>
+<div class="maker" id="maker">amjadiqbal / filament</div>
+<script>
+  // Per variant (stage units, 2560 wide): title [x,y,size], diagram [x,y,scale], facts [x,y,size] or null,
+  // stage scale, maker [right,bottom,size] in real px.
+  const V = {
+    'hero':   { k:1,  title:[160,110,150], d:[250,320,.92], facts:null, maker:[150,44,24] },
+    'social': { k:.5, title:[110,80,176],  d:[90,300,.96],   facts:null, maker:[36,16,14], social:true },
+    'dir':    { k:1,  title:[160,110,160], d:[330,290,.86],  facts:[160,1085,37], maker:[160,48,24] },
+  };
+  V['hero-dark'] = { ...V.hero, dark:true };
+  const v = V[location.hash.slice(1) || 'hero'];
+  if (v.dark) document.body.classList.add('dark');
+  const $ = id => document.getElementById(id);
+  $('stage').style.transform = `scale(${v.k})`;
+  const t = $('title'); t.style.left = v.title[0]+'px'; t.style.top = v.title[1]+'px'; t.style.fontSize = v.title[2]+'px';
+  const fa = $('facts'); if (v.facts) { fa.style.left = v.facts[0]+'px'; fa.style.top = v.facts[1]+'px'; fa.style.fontSize = v.facts[2]+'px'; } else fa.style.display = 'none';
+  const m = $('maker'); m.style.right = v.maker[0]+'px'; m.style.bottom = v.maker[1]+'px'; m.style.fontSize = v.maker[2]+'px';
+  const D = $('d'); D.style.left = v.d[0]+'px'; D.style.top = v.d[1]+'px'; D.style.transformOrigin = '0 0'; D.style.transform = `scale(${v.d[2]})`;
+
+  const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+  const LINE = css('--line'), SOFT = css('--soft'), MINT = css('--mint'), MINK = css('--mintink'), RED = css('--red');
+  // seeded random, so every render draws the same "hand"
+  let seed = 11; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  // a marker stroke: sample a parametric path, wobble it a little, draw it twice like a quick hand does
+  const stroke = (f, n, w, col, extra = '') => { let out = '';
+    for (let pass = 0; pass < (col === RED ? 1 : 2); pass++) { let d = '';
+      const j = pass ? 2.2 : 1.2, o = pass ? (rnd() - .5) * 3 : 0;
+      for (let i = 0; i <= n; i++) { const [x, y] = f(i / n);
+        d += (i ? ' L' : 'M') + (x + (rnd() - .5) * j + o).toFixed(1) + ' ' + (y + (rnd() - .5) * j + o).toFixed(1); }
+      out += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${pass ? w * .55 : w}" stroke-linecap="round" stroke-linejoin="round" opacity="${pass ? .55 : 1}" ${extra}/>`; }
+    return out; };
+  const seg = (x1, y1, x2, y2) => t => [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+  const bez = (p0, p1, p2, p3) => t => { const u = 1 - t;
+    return [u*u*u*p0[0] + 3*u*u*t*p1[0] + 3*u*t*t*p2[0] + t*t*t*p3[0], u*u*u*p0[1] + 3*u*u*t*p1[1] + 3*u*t*t*p2[1] + t*t*t*p3[1]]; };
+  const ties = (f, n, len) => { let s = ''; for (let i = 0; i <= n; i++) { const t = i / n, [x, y] = f(t), [x2, y2] = f(Math.min(1, t + .001));
+      const a = Math.atan2(y2 - y, x2 - x) + Math.PI / 2, dx = Math.cos(a) * len, dy = Math.sin(a) * len;
+      s += stroke(seg(x - dx, y - dy, x + dx, y + dy), 3, 5, SOFT); } return s; };
+  const txt = (x, y, s, size, col, weight = 400, rot = 0, anchor = 'start') =>
+    `<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${col}" text-anchor="${anchor}" transform="rotate(${rot} ${x} ${y})">${s}</text>`;
+
+  // track geometry
+  const main = seg(0, 640, 1180, 640);
+  const up = bez([1180, 640], [1330, 640], [1360, 420], [1560, 410]), upRun = seg(1560, 410, 2200, 410);
+  const dn = bez([1180, 640], [1330, 640], [1360, 820], [1560, 830]), dnRun = seg(1560, 830, 1900, 830);
+  let g = '';
+  g += ties(main, 30, 22) + ties(up, 6, 22) + ties(upRun, 16, 22) + ties(dn, 6, 22) + ties(dnRun, 8, 22);
+  g += stroke(main, 40, 9, LINE) + stroke(up, 30, 9, LINE) + stroke(upRun, 30, 9, LINE) + stroke(dn, 30, 9, LINE) + stroke(dnRun, 20, 9, LINE);
+  // buffer stop at the end of the rejected siding
+  g += stroke(seg(1900, 770, 1900, 890), 6, 11, LINE) + stroke(seg(1900, 790, 1950, 860), 5, 8, LINE) + stroke(seg(1900, 870, 1950, 800), 5, 8, LINE);
+  // the wagon: the held edit (highlighter fill, marker outline)
+  g += `<path d="M262 386 L902 378 L908 592 L258 598 Z" fill="${MINT}" opacity="${v.dark ? .95 : .9}"/>`;
+  g += stroke(seg(250, 380, 910, 372), 12, 8, LINE) + stroke(seg(910, 372, 914, 596), 8, 8, LINE) + stroke(seg(914, 596, 250, 602), 12, 8, LINE) + stroke(seg(250, 602, 250, 380), 8, 8, LINE);
+  [370, 790].forEach(cx => { g += stroke(t => [cx + Math.cos(t * 6.6) * 34, 630 + Math.sin(t * 6.6) * 34], 24, 8, LINE); });
+  const ink = v.dark ? '#14201A' : '#10201A';
+  g += txt(290, 448, 'Travel mug', 56, ink, 700);
+  g += txt(292, 520, 'Price', 46, ink) + txt(470, 520, '120', 46, ink) + txt(570, 520, '→ 95', 46, ink, 700);
+  g += txt(292, 576, 'Stock', 46, ink) + txt(470, 576, '40', 46, ink) + txt(570, 576, '→ 55', 46, ink, 700);
+  g += stroke(seg(462, 504, 548, 500), 4, 5, RED) + stroke(seg(462, 560, 520, 556), 4, 5, RED);   // struck "before" values
+  g += txt(700, 448, 'by Erin', 40, ink, 400, -2);
+  // the signal: post, head, red lamp lit, green lamp dark
+  g += stroke(seg(1080, 640, 1080, 250), 10, 10, LINE);
+  g += `<rect x="1036" y="70" width="88" height="200" rx="44" fill="${v.dark ? '#1E2B24' : '#F7F9F8'}"/>`;
+  g += stroke(t => { const a = t * Math.PI * 2; return [1080 + Math.cos(a) * 44 * (Math.abs(Math.cos(a)) > .7 ? 1 : 1), 170 + Math.sin(a) * 100]; }, 40, 8, LINE);
+  g += `<circle cx="1080" cy="120" r="27" fill="${RED}" stroke="${v.dark ? '#F1F4EE' : 'none'}" stroke-width="8" paint-order="stroke"/>`;
+  g += stroke(t => [1080 + Math.cos(t * 6.4) * 27, 220 + Math.sin(t * 6.4) * 27], 20, 6, SOFT);
+  g += txt(1150, 132, 'pending', 54, v.dark ? LINE : RED, 700, -4);
+  // where the lines go
+  g += txt(1620, 370, 'approved → saved', 56, MINK, 700, -2);
+  g += txt(1600, 920, 'rejected', 56, LINE, 700, 2);
+  // roll back: a dashed loop from the approved line back to before the points, once
+  g += stroke(bez([2140, 380], [2160, 150], [1500, 120], [1250, 210]), 40, 6, SOFT, 'stroke-dasharray="18 16"');
+  g += stroke(seg(1250, 210, 1290, 176), 3, 6, SOFT) + stroke(seg(1250, 210, 1300, 226), 3, 6, SOFT);
+  g += txt(1700, 150, 'roll back (once)', 46, SOFT, 400, -3);
+  // four eyes
+  g += txt(40, 760, 'four eyes: Erin can’t approve her own edit', 46, SOFT, 400, -1.5);
+  if (v.social) g = g.replace(/<text[^>]*>four eyes[^<]*<\/text>/, '');
+  D.innerHTML = g;
+  document.fonts.ready.then(() => { document.body.dataset.ready = '1'; });
+</script>
+</body></html>
